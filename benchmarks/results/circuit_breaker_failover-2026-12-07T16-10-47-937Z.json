@@ -1,0 +1,20 @@
+{
+  "scenario": "circuit_breaker_failover",
+  "startedAt": "2026-12-07T16:10:47.937Z",
+  "finishedAt": "2026-12-07T16:10:48.568Z",
+  "durationMs": 630.51,
+  "totalRequests": 40,
+  "succeededRequests": 40,
+  "rejected429Requests": 0,
+  "failed5xxRequests": 3,
+  "p50LatencyMs": 18.69,
+  "p95LatencyMs": 27.99,
+  "p99LatencyMs": 29.71,
+  "avgTtftMs": 15.72,
+  "cacheHitRate": 0,
+  "overshootCount": 0,
+  "notes": [
+    "Primary errors before OPEN: 3 (threshold=3)",
+    "Final ollama circuit state: OPEN"
+  ]
+}

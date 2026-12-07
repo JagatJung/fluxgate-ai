@@ -1,0 +1,20 @@
+{
+  "scenario": "gcra_vs_fixed_window",
+  "startedAt": "2026-12-07T16:19:45.064Z",
+  "finishedAt": "2026-12-07T16:19:45.079Z",
+  "durationMs": 14.22,
+  "totalRequests": 100,
+  "succeededRequests": 16,
+  "rejected429Requests": 84,
+  "failed5xxRequests": 0,
+  "p50LatencyMs": 0.35,
+  "p95LatencyMs": 0.45,
+  "p99LatencyMs": 0.45,
+  "avgTtftMs": 0.35,
+  "cacheHitRate": 0,
+  "overshootCount": 5,
+  "notes": [
+    "Execution mode: in-memory (Redis offline)",
+    "Boundary burst (50 at :59 + 50 at :01): GCRA allowed=16, Fixed-Window allowed=30"
+  ]
+}

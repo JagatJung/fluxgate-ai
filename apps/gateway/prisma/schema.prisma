@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model ApiKey {
+  id          String       @id @default(cuid())
+  name        String
+  keyHash     String       @unique @map("key_hash")
+  keyPrefix   String       @map("key_prefix")
+  isActive    Boolean      @default(true) @map("is_active")
+  rpsLimit    Int          @default(10) @map("rps_limit")
+  rpsBurst    Int          @default(20) @map("rps_burst")
+  tpmLimit    Int          @default(60000) @map("tpm_limit")
+  tpmBurst    Int          @default(120000) @map("tpm_burst")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  requestLogs RequestLog[]
+
+  @@map("api_keys")
+}
+
+model SemanticCacheEntry {
+  id               String                       @id @default(cuid())
+  cacheNamespace   String                       @map("cache_namespace")
+  embedderModel    String                       @map("embedder_model")
+  promptText       String                       @map("prompt_text")
+  promptEmbedding  Unsupported("vector(768)")   @map("prompt_embedding")
+  responsePayload  Json                         @map("response_payload")
+  model            String
+  promptTokens     Int                          @default(0) @map("prompt_tokens")
+  completionTokens Int                          @default(0) @map("completion_tokens")
+  hitCount         Int                          @default(0) @map("hit_count")
+  expiresAt        DateTime                     @map("expires_at")
+  createdAt        DateTime                     @default(now()) @map("created_at")
+
+  @@index([cacheNamespace, embedderModel, expiresAt])
+  @@map("semantic_cache_entries")
+}
+
+model RequestLog {
+  id               String   @id @default(cuid())
+  requestId        String   @unique @map("request_id")
+  apiKeyId         String   @map("api_key_id")
+  apiKey           ApiKey   @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+  model            String
+  provider         String?
+  statusCode       Int      @map("status_code")
+  ttftMs           Int      @map("ttft_ms")
+  totalLatencyMs   Int      @map("total_latency_ms")
+  promptTokens     Int      @default(0) @map("prompt_tokens")
+  completionTokens Int      @default(0) @map("completion_tokens")
+  totalTokens      Int      @default(0) @map("total_tokens")
+  cacheStatus      String   @map("cache_status")
+  cacheSimilarity  Float?   @map("cache_similarity")
+  circuitState     String?  @map("circuit_state")
+  failoverOccurred Boolean  @default(false) @map("failover_occurred")
+  errorCode        String?  @map("error_code")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([apiKeyId, createdAt])
+  @@index([createdAt])
+  @@map("request_logs")
+}
+
+model CmsDocument {
+  id            String                     @id @default(cuid())
+  slug          String                     @unique
+  title         String
+  content       String
+  embedderModel String                     @map("embedder_model")
+  embedding     Unsupported("vector(768)")
+  metadata      Json?
+  createdAt     DateTime                   @default(now()) @map("created_at")
+  updatedAt     DateTime                   @updatedAt @map("updated_at")
+
+  @@map("cms_documents")
+}

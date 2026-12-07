@@ -1,0 +1,47 @@
+{
+  "scenario": "semantic_cache_hit_rate",
+  "startedAt": "2026-12-07T16:11:02.757Z",
+  "finishedAt": "2026-12-07T16:11:03.029Z",
+  "durationMs": 271.94,
+  "totalRequests": 20,
+  "succeededRequests": 20,
+  "rejected429Requests": 0,
+  "failed5xxRequests": 0,
+  "p50LatencyMs": 10.07,
+  "p95LatencyMs": 21.43,
+  "p99LatencyMs": 21.69,
+  "avgTtftMs": 11.82,
+  "cacheHitRate": 0,
+  "overshootCount": 0,
+  "sweepPoints": [
+    {
+      "threshold": 0.85,
+      "hitRate": 1,
+      "falsePositiveRate": 0
+    },
+    {
+      "threshold": 0.88,
+      "hitRate": 0.33,
+      "falsePositiveRate": 0
+    },
+    {
+      "threshold": 0.9,
+      "hitRate": 0,
+      "falsePositiveRate": 0
+    },
+    {
+      "threshold": 0.94,
+      "hitRate": 0,
+      "falsePositiveRate": 0
+    },
+    {
+      "threshold": 0.98,
+      "hitRate": 0,
+      "falsePositiveRate": 0
+    }
+  ],
+  "notes": [
+    "Corpus size: 10,000 x 768-dim L2-normalized HashEmbedder vectors (in-process scan; Postgres offline)",
+    "Simulated upstream TTFT baseline: 180.00ms"
+  ]
+}

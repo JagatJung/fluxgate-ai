@@ -1,0 +1,29 @@
+{
+  "name": "fluxgate-ai",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.15.1",
+  "scripts": {
+    "dev": "pnpm -r --parallel --if-present dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck && tsc -p benchmarks/tsconfig.json --noEmit",
+    "lint": "eslint . --max-warnings=0",
+    "test": "pnpm -r --if-present test",
+    "bench": "tsx --tsconfig=apps/gateway/tsconfig.json benchmarks/run-all.ts",
+    "bench:gcra": "tsx --tsconfig=apps/gateway/tsconfig.json benchmarks/bench-gcra.ts",
+    "bench:cache": "tsx --tsconfig=apps/gateway/tsconfig.json benchmarks/bench-cache.ts",
+    "bench:failover": "tsx --tsconfig=apps/gateway/tsconfig.json benchmarks/bench-failover.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "eslint": "^9.22.0",
+    "eslint-config-prettier": "^10.1.1",
+    "prettier": "^3.5.3",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1",
+    "vitest": "^3.0.8"
+  }
+}

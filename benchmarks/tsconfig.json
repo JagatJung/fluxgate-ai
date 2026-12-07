@@ -1,0 +1,18 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "typeRoots": ["../apps/gateway/node_modules/@types"],
+    "paths": {
+      "@fluxgate/shared": ["../packages/shared/src/index.ts"],
+      "ioredis": ["../apps/gateway/node_modules/ioredis/built/index.d.ts"],
+      "@nestjs/common": ["../apps/gateway/node_modules/@nestjs/common/index.d.ts"],
+      "zod": ["../packages/shared/node_modules/zod/index.d.ts"]
+    }
+  },
+  "include": ["./**/*.ts"]
+}
