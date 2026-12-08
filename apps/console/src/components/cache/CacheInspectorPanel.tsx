@@ -12,14 +12,14 @@ function CacheQueryBar(props: {
   onPrompt: (val: string) => void; onThreshold: (val: number) => void; onTest: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-zinc-800 bg-zinc-950/60 p-3 md:flex-row md:items-center">
-      <input value={props.prompt} onChange={(e) => props.onPrompt(e.target.value)} placeholder="Enter paraphrased prompt..." className="flex-1 rounded border border-zinc-700 bg-zinc-900 px-3 py-1.5 font-mono text-xs text-zinc-100" />
-      <label className="flex items-center gap-2 font-mono text-xs text-zinc-300">
-        theta: {props.threshold.toFixed(2)}
-        <input type="range" min={0.8} max={0.99} step={0.01} value={props.threshold} onChange={(e) => props.onThreshold(Number(e.target.value))} className="accent-emerald-400" />
+    <div className="flex flex-col gap-3 rounded-[2px] border border-[#d5dbdb] bg-[#fafafa] p-3 md:flex-row md:items-center">
+      <input value={props.prompt} onChange={(e) => props.onPrompt(e.target.value)} placeholder="Enter paraphrased prompt..." className="h-[30px] flex-1 rounded-[2px] border border-[#d5dbdb] bg-white px-2.5 font-mono text-[12px] text-[#16191f]" />
+      <label className="flex items-center gap-2 font-mono text-[12px] text-[#545b64]">
+        theta: <strong className="text-[#16191f]">{props.threshold.toFixed(2)}</strong>
+        <input type="range" min={0.8} max={0.99} step={0.01} value={props.threshold} onChange={(e) => props.onThreshold(Number(e.target.value))} className="accent-[#0073bb]" />
       </label>
-      <button type="button" disabled={props.isPending} onClick={props.onTest} className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 font-mono text-xs font-medium text-emerald-300 hover:bg-emerald-500/25">
-        <Search className="h-3.5 w-3.5" /> {props.isPending ? 'Querying...' : 'Test Cache'}
+      <button type="button" disabled={props.isPending} onClick={props.onTest} className="aws-btn-primary">
+        <Search className="h-3.5 w-3.5" /><span>{props.isPending ? 'Querying...' : 'Test Cache'}</span>
       </button>
     </div>
   );
@@ -38,10 +38,10 @@ export function CacheInspectorPanel() {
   });
 
   return (
-    <PanelSection title="Semantic Cache Inspector (pgvector HNSW)" subtitle="Tune cosine threshold theta (0.80 - 0.99) sent via x-cache-threshold">
+    <PanelSection title="Semantic Cache Inspector (pgvector HNSW)" subtitle="Tune cosine similarity threshold theta (0.80 - 0.99) sent via x-cache-threshold">
       <CacheKpiStrip summary={summaryQuery.data} />
       <CacheQueryBar prompt={prompt} threshold={threshold} isPending={inspectMutation.isPending} onPrompt={setPrompt} onThreshold={setThreshold} onTest={() => inspectMutation.mutate()} />
-      {inspectMutation.error && <p className="font-mono text-xs text-rose-400">{inspectMutation.error.message}</p>}
+      {inspectMutation.error && <p className="rounded-[2px] border border-[#d13212] bg-[#fdf3f1] px-3 py-2 font-mono text-[12px] text-[#d13212]">{inspectMutation.error.message}</p>}
       {inspectMutation.data && <CacheMatchPreview result={inspectMutation.data} />}
     </PanelSection>
   );

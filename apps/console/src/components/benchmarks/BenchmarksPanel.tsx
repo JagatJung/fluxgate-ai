@@ -17,21 +17,15 @@ export function BenchmarksPanel() {
   });
 
   return (
-    <PanelSection title="Empirical Benchmarks Runner" subtitle="Trigger gateway benchmark scenarios and inspect percentile metrics">
+    <PanelSection title="Empirical Benchmarks Runner" subtitle="Execute gateway benchmark scenarios and inspect p50/p95/p99 latency & overshoot tables">
       <div className="flex flex-wrap gap-2">
         {SCENARIOS.map((sc) => (
-          <button
-            key={sc.id}
-            type="button"
-            disabled={runMutation.isPending}
-            onClick={() => runMutation.mutate(sc.id)}
-            className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 font-mono text-xs text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50"
-          >
-            <Play className="h-3.5 w-3.5" /> {sc.title}
+          <button key={sc.id} type="button" disabled={runMutation.isPending} onClick={() => runMutation.mutate(sc.id)} className="aws-btn-secondary">
+            <Play className="h-3.5 w-3.5 text-[#ec7211]" /><span>{sc.title}</span>
           </button>
         ))}
       </div>
-      {runMutation.error && <p className="font-mono text-xs text-rose-400">{runMutation.error.message}</p>}
+      {runMutation.error && <p className="rounded-[2px] border border-[#d13212] bg-[#fdf3f1] px-3 py-2 font-mono text-[12px] text-[#d13212]">{runMutation.error.message}</p>}
       {runMutation.data && <BenchmarkResultCard report={runMutation.data} />}
     </PanelSection>
   );

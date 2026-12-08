@@ -2,29 +2,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AdminChaosUpdate, ProviderCircuitSnapshot, ProviderName } from '@fluxgate/shared';
 import { fetchProviders, updateProviderChaos } from '../../api/gateway-controls.api.js';
 import { PanelSection } from '../common/PanelSection.js';
-import { ProviderHealthCard } from './ProviderHealthCard.js';
+import { ProviderHealthTable } from './ProviderHealthTable.js';
 
 export function ChaosPanel({ circuitOverrides }: { circuitOverrides: ReadonlyMap<ProviderName, ProviderCircuitSnapshot> }) {
-  const queryClient = useQueryClient();
+  const qc = useQueryClient();
   const providersQuery = useQuery({ queryKey: ['admin-providers'], queryFn: fetchProviders, refetchInterval: 3000 });
   const chaosMutation = useMutation({
     mutationFn: (payload: AdminChaosUpdate) => updateProviderChaos(payload),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin-providers'] }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin-providers'] }),
   });
+  const resolved = (providersQuery.data?.providers ?? []).map((item) => circuitOverrides.get(item.provider) ?? item);
 
   return (
-    <PanelSection title="Provider Health & Chaos Controls" subtitle="Live circuit states (CLOSED / OPEN / HALF-OPEN) with 1-click fault injection">
-      {providersQuery.error && <p className="font-mono text-xs text-rose-400">{providersQuery.error.message}</p>}
-      <div className="grid gap-4 md:grid-cols-3">
-        {(providersQuery.data?.providers ?? []).map((item) => (
-          <ProviderHealthCard
-            key={item.provider}
-            snapshot={circuitOverrides.get(item.provider) ?? item}
-            isUpdating={chaosMutation.isPending}
-            onSetChaos={(mode) => chaosMutation.mutate({ provider: item.provider, mode })}
-          />
-        ))}
-      </div>
+    <PanelSection title="Upstream Providers & Chaos Engineering" subtitle="Live circuit-breaker state table (CLOSED / OPEN / HALF-OPEN) with 1-click fault injection">
+      {providersQuery.error && <p className="rounded-[2px] border border-[#d13212] bg-[#fdf3f1] px-3 py-2 font-mono text-[12px] text-[#d13212]">{providersQuery.error.message}</p>}
+      <ProviderHealthTable providers={resolved} isUpdating={chaosMutation.isPending} onSetChaos={(provider, mode) => chaosMutation.mutate({ provider, mode })} />
     </PanelSection>
   );
 }

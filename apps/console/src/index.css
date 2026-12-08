@@ -4,14 +4,74 @@
 
 @layer base {
   body {
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-    background-color: #09090b;
-    color: #f4f4f5;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: #f2f3f3;
+    color: #16191f;
+    font-size: 13px;
+    line-height: 1.4;
   }
 
   code,
   pre,
   .font-mono {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .aws-panel {
+    background-color: #ffffff;
+    border: 1px solid #d5dbdb;
+    border-radius: 2px;
+  }
+
+  .aws-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 2px;
+    background-color: #ec7211;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .aws-btn-primary:hover:not(:disabled) {
+    background-color: #eb5f07;
+  }
+
+  .aws-btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .aws-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 2px;
+    background-color: #ffffff;
+    border: 1px solid #545b64;
+    color: #16191f;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .aws-btn-secondary:hover:not(:disabled) {
+    background-color: #fafafa;
+  }
+
+  .aws-btn-secondary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 }

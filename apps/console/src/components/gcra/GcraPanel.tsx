@@ -1,23 +1,38 @@
 import { useState } from 'react';
+import type { BurstComparisonResult } from '@fluxgate/shared';
 import { Zap } from 'lucide-react';
 import { MetricCard } from '../common/MetricCard.js';
 import { PanelSection } from '../common/PanelSection.js';
 import { GcraBurstChart } from './GcraBurstChart.js';
 import { useBurstSimulator } from './useBurstSimulator.js';
 
-function BurstToolbar({
-  burstLimit, isRunning, onChangeBurst, onFire,
-}: { burstLimit: number; isRunning: boolean; onChangeBurst: (v: number) => void; onFire: () => void }) {
+function BurstToolbar({ burstLimit, isRunning, onChangeBurst, onFire }: {
+  burstLimit: number; isRunning: boolean; onChangeBurst: (v: number) => void; onFire: () => void;
+}) {
   return (
     <div className="flex items-center gap-3">
-      <label className="font-mono text-xs text-zinc-300">
-        Burst:
-        <input type="number" min={5} max={40} value={burstLimit} onChange={(e) => onChangeBurst(Number(e.target.value) || 15)} className="ml-2 w-16 rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-zinc-100" />
+      <label className="font-mono text-[12px] text-[#545b64]">
+        Burst Limit:
+        <input type="number" min={5} max={40} value={burstLimit} onChange={(e) => onChangeBurst(Number(e.target.value) || 15)} className="ml-2 h-[30px] w-16 rounded-[2px] border border-[#d5dbdb] bg-white px-2 text-[#16191f]" />
       </label>
-      <button type="button" disabled={isRunning} onClick={onFire} className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 font-mono text-xs font-medium text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50">
-        <Zap className="h-3.5 w-3.5" /> {isRunning ? 'Firing...' : 'Fire 50 Concurrent Requests'}
+      <button type="button" disabled={isRunning} onClick={onFire} className="aws-btn-primary">
+        <Zap className="h-3.5 w-3.5" /><span>{isRunning ? 'Firing...' : 'Fire 50 Concurrent Requests'}</span>
       </button>
     </div>
+  );
+}
+
+function BurstMetrics({ data }: { data: BurstComparisonResult }) {
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <MetricCard label="GCRA Allowed (200)" value={data.gcraAllowed} tone="text-[#0073bb]" />
+        <MetricCard label="GCRA Throttled (429)" value={data.gcraRejected} tone="text-[#8d6605]" />
+        <MetricCard label="Fixed-Window Allowed" value={data.fixedAllowed} tone="text-[#d13212]" />
+        <MetricCard label="Execution Mode" value={data.mode} />
+      </div>
+      <GcraBurstChart timeline={data.timeline} />
+    </>
   );
 }
 
@@ -27,22 +42,13 @@ export function GcraPanel() {
 
   return (
     <PanelSection
-      title="GCRA Visualizer & Burst Simulator"
-      subtitle="Atomic Redis Lua GCRA vs. naive Fixed-Window INCR+EXPIRE"
-      action={<BurstToolbar burstLimit={burstLimit} isRunning={isRunning} onChangeBurst={setBurstLimit} onFire={() => fire50Burst(burstLimit)} />}
+      title="Rate Limiting (GCRA) & Burst Simulator"
+      subtitle="Atomic Redis Lua GCRA virtual-clock token bucket vs. naive Fixed-Window INCR+EXPIRE"
+      action={<BurstToolbar burstLimit={burstLimit} isRunning={isRunning} onChangeBurst={setBurstLimit} onFire={() => void fire50Burst(burstLimit)} />}
     >
-      {error && <p className="font-mono text-xs text-rose-400">{error}</p>}
-      {data && (
-        <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <MetricCard label="GCRA Allowed (200)" value={data.gcraAllowed} tone="text-emerald-400" />
-            <MetricCard label="GCRA Throttled (429)" value={data.gcraRejected} tone="text-rose-400" />
-            <MetricCard label="Fixed-Window Allowed" value={data.fixedAllowed} tone="text-amber-400" />
-            <MetricCard label="Execution Mode" value={data.mode} tone="text-zinc-200" />
-          </div>
-          <GcraBurstChart timeline={data.timeline} />
-        </>
-      )}
+      {error && <p className="rounded-[2px] border border-[#d13212] bg-[#fdf3f1] px-3 py-2 font-mono text-[12px] text-[#d13212]">{error}</p>}
+      {!data && !error && <p className="text-[12px] text-[#545b64]">Click <strong className="text-[#16191f]">Fire 50 Concurrent Requests</strong> to compare atomic GCRA vs. Fixed-Window overshoot.</p>}
+      {data && <BurstMetrics data={data} />}
     </PanelSection>
   );
 }
