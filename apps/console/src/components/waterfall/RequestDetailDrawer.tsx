@@ -6,21 +6,34 @@ interface PhaseSegment {
   color: string;
 }
 
-function buildPhases(event: GatewayTelemetryEvent): readonly PhaseSegment[] {
-  const isHit = event.cacheStatus === 'HIT';
+function buildPhases(event: GatewayTelemetryEvent): { segments: readonly PhaseSegment[]; measured: boolean } {
   const total = Math.max(1, event.totalLatencyMs);
+  if (event.phaseTimings !== undefined) {
+    const { gcraMs, cacheLookupMs, upstreamTtftMs } = event.phaseTimings;
+    const streamMs = Math.max(0, Number((total - gcraMs - cacheLookupMs - upstreamTtftMs).toFixed(2)));
+    return {
+      measured: true,
+      segments: [
+        { label: 'GCRA Check', ms: gcraMs, color: '#0073bb' },
+        { label: 'Cache Lookup', ms: cacheLookupMs, color: '#037f0c' },
+        { label: 'Upstream TTFT', ms: upstreamTtftMs, color: '#ec7211' },
+        { label: 'Stream Complete', ms: streamMs, color: '#545b64' },
+      ],
+    };
+  }
   const gcraMs = Math.min(total, Math.max(1, Math.round(total * 0.04)));
-  const embedMs = event.cacheStatus === 'BYPASS' ? 0 : Math.min(total - gcraMs, Math.max(2, Math.round(event.ttftMs * 0.25)));
-  const hnswMs = event.cacheStatus === 'BYPASS' ? 0 : Math.min(total - gcraMs - embedMs, Math.max(1, Math.round(event.ttftMs * 0.15)));
-  const upstreamTtftMs = isHit ? 0 : Math.max(0, Math.round(event.ttftMs - gcraMs - embedMs - hnswMs));
+  const cacheMs = event.cacheStatus === 'BYPASS' ? 0 : Math.min(total - gcraMs, Math.max(2, Math.round(event.ttftMs * 0.4)));
+  const upstreamMs = event.cacheStatus === 'HIT' ? 0 : Math.max(0, Math.round(event.ttftMs - gcraMs - cacheMs));
   const streamMs = Math.max(0, Math.round(total - event.ttftMs));
-  return [
-    { label: 'GCRA Check', ms: gcraMs, color: '#0073bb' },
-    { label: 'Embedding', ms: embedMs, color: '#61affe' },
-    { label: 'pgvector HNSW', ms: hnswMs, color: '#037f0c' },
-    { label: 'Upstream TTFT', ms: upstreamTtftMs, color: '#ec7211' },
-    { label: 'Stream Complete', ms: streamMs, color: '#545b64' },
-  ];
+  return {
+    measured: false,
+    segments: [
+      { label: 'GCRA Check', ms: gcraMs, color: '#0073bb' },
+      { label: 'Cache Lookup', ms: cacheMs, color: '#037f0c' },
+      { label: 'Upstream TTFT', ms: upstreamMs, color: '#ec7211' },
+      { label: 'Stream Complete', ms: streamMs, color: '#545b64' },
+    ],
+  };
 }
 
 function PhaseLegend({ phases }: { phases: readonly PhaseSegment[] }) {
@@ -37,18 +50,18 @@ function PhaseLegend({ phases }: { phases: readonly PhaseSegment[] }) {
 }
 
 function PhaseTimingBar({ event }: { event: GatewayTelemetryEvent }) {
-  const phases = buildPhases(event);
-  const total = Math.max(1, phases.reduce((acc, p) => acc + p.ms, 0));
+  const { segments, measured } = buildPhases(event);
+  const total = Math.max(0.01, segments.reduce((acc, p) => acc + p.ms, 0));
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[#545b64]">
-        <span>Request Phase Timing Breakdown</span>
+        <span>Request Phase Timing Breakdown {measured ? '(Measured)' : '(Estimated)'}</span>
         <span className="font-mono text-[#16191f]">TTFT {event.ttftMs} ms / Total {event.totalLatencyMs} ms</span>
       </div>
       <div className="flex h-3 w-full overflow-hidden rounded-[2px] border border-[#d5dbdb] bg-[#fafafa]">
-        {phases.map((p) => (p.ms > 0 ? <div key={p.label} title={`${p.label}: ${p.ms} ms`} style={{ width: `${(p.ms / total) * 100}%`, backgroundColor: p.color }} className="h-full border-r border-white/40 last:border-r-0" /> : null))}
+        {segments.map((p) => (p.ms > 0 ? <div key={p.label} title={`${p.label}: ${p.ms} ms`} style={{ width: `${(p.ms / total) * 100}%`, backgroundColor: p.color }} className="h-full border-r border-white/40 last:border-r-0" /> : null))}
       </div>
-      <PhaseLegend phases={phases} />
+      <PhaseLegend phases={segments} />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { AppConfigService } from './config/config.service.js';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  app.enableShutdownHooks();
   const config = app.get(AppConfigService);
   app.enableCors({ origin: config.all.CORS_ORIGIN });
   await app.listen(config.port);

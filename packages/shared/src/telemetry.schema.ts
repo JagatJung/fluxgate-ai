@@ -26,6 +26,13 @@ export const GatewayTelemetryEventSchema = z.object({
   circuitState: CircuitStateSchema.nullable(),
   failoverOccurred: z.boolean(),
   errorCode: z.string().nullable(),
+  phaseTimings: z
+    .object({
+      gcraMs: z.number().nonnegative(),
+      cacheLookupMs: z.number().nonnegative(),
+      upstreamTtftMs: z.number().nonnegative(),
+    })
+    .optional(),
 });
 export type GatewayTelemetryEvent = z.infer<typeof GatewayTelemetryEventSchema>;
 export type RequestTelemetryEvent = GatewayTelemetryEvent;

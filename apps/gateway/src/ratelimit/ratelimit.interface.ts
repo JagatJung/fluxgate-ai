@@ -24,6 +24,7 @@ export interface RequestGatewayState {
   requestId: string;
   apiKey?: AuthenticatedApiKey | undefined;
   rateLimitDecision?: RateLimitDecision | undefined;
+  gcraMs?: number | undefined;
   estimatedTokens?: number | undefined;
   parsedRequest?: ChatCompletionRequest | undefined;
 }

@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Inject, Post, UseGuards } from '@nestjs/common';
 import {
   BenchmarkRunRequestSchema,
   BurstComparisonRequestSchema,
@@ -7,10 +7,12 @@ import {
   type BurstComparisonResult,
   type CacheInspectResponse,
 } from '@fluxgate/shared';
+import { AdminAuthGuard } from '../common/admin-auth.guard.js';
 import { parseOrBadRequest } from '../common/zod-validation.helper.js';
 import { GatewayBenchmarksService } from './gateway-benchmarks.service.js';
 
 @Controller('admin')
+@UseGuards(AdminAuthGuard)
 export class GatewayBenchmarksController {
   constructor(@Inject(GatewayBenchmarksService) private readonly service: GatewayBenchmarksService) {}
 

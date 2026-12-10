@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { REDIS_CLIENT_TOKEN } from '../ratelimit.interface.js';
 
 export interface RedisEvalClient {
@@ -11,6 +11,7 @@ export interface RedisEvalClient {
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const FALLBACK_SCRIPT_DIR = join(process.cwd(), 'src', 'ratelimit', 'redis');
+const PRELOAD_SCRIPTS = ['gcra.lua', 'reconcile.lua'] as const;
 
 function isNoScriptError(error: unknown): boolean {
   return error instanceof Error && error.message.includes('NOSCRIPT');
@@ -21,12 +22,24 @@ function isEnoentError(error: unknown): boolean {
 }
 
 @Injectable()
-export class RedisLuaScriptLoader {
+export class RedisLuaScriptLoader implements OnModuleInit {
   private readonly logger = new Logger(RedisLuaScriptLoader.name);
   private readonly shaCache = new Map<string, string>();
   private readonly sourceCache = new Map<string, string>();
+  private readonly inFlightLoads = new Map<string, Promise<string>>();
 
   constructor(@Inject(REDIS_CLIENT_TOKEN) private readonly redis: RedisEvalClient) {}
+
+  async onModuleInit(): Promise<void> {
+    await Promise.all(
+      PRELOAD_SCRIPTS.map((name) =>
+        this.reloadSha(name).catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          this.logger.debug(`Deferred Lua preload for ${name}: ${msg}`);
+        }),
+      ),
+    );
+  }
 
   async executeScript(
     scriptName: string,
@@ -51,7 +64,19 @@ export class RedisLuaScriptLoader {
     return cached ?? this.reloadSha(scriptName);
   }
 
-  private async reloadSha(scriptName: string): Promise<string> {
+  private reloadSha(scriptName: string): Promise<string> {
+    const inFlight = this.inFlightLoads.get(scriptName);
+    if (inFlight !== undefined) {
+      return inFlight;
+    }
+    const promise = this.loadAndRegister(scriptName).finally(() => {
+      this.inFlightLoads.delete(scriptName);
+    });
+    this.inFlightLoads.set(scriptName, promise);
+    return promise;
+  }
+
+  private async loadAndRegister(scriptName: string): Promise<string> {
     const source = await this.readScriptSource(scriptName);
     const loaded = await this.redis.script('LOAD', source);
     if (typeof loaded !== 'string' || loaded.length === 0) {

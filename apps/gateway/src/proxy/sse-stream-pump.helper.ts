@@ -13,7 +13,7 @@ import type {
 import type { SseFormatter } from './sse-formatter.js';
 
 interface StreamStatsAccumulator {
-  emittedText: string;
+  emittedParts: string[];
   reportedPrompt: number | undefined;
   reportedCompletion: number | undefined;
 }
@@ -65,7 +65,7 @@ async function drainChunks(
   let isFirst = true;
   let current = active.firstChunk;
   while (current !== null && !ctx.signal.aborted) {
-    stats.emittedText += current.contentDelta;
+    if (current.contentDelta.length > 0) stats.emittedParts.push(current.contentDelta);
     stats.reportedPrompt = current.promptTokens ?? stats.reportedPrompt;
     stats.reportedCompletion = current.completionTokens ?? stats.reportedCompletion;
     writeChunkFrame(res, sse, ctx, current, created, isFirst);
@@ -95,7 +95,12 @@ function completePumpSuccess(
     res.write(sse.formatDone());
   }
   if (!res.writableEnded) res.end();
-  return { ...stats, errorCode: null };
+  return {
+    emittedText: stats.emittedParts.join(''),
+    reportedPrompt: stats.reportedPrompt,
+    reportedCompletion: stats.reportedCompletion,
+    errorCode: null,
+  };
 }
 
 export async function pumpSseStream(
@@ -103,14 +108,19 @@ export async function pumpSseStream(
   sse: SseFormatter, circuitBreaker: CircuitBreakerService,
 ): Promise<StreamPumpResult> {
   const created = Math.floor(Date.now() / 1000);
-  const stats: StreamStatsAccumulator = { emittedText: '', reportedPrompt: undefined, reportedCompletion: undefined };
+  const stats: StreamStatsAccumulator = { emittedParts: [], reportedPrompt: undefined, reportedCompletion: undefined };
   try {
     await drainChunks(ctx, active, res, sse, created, stats);
     return completePumpSuccess(ctx, active, res, sse, circuitBreaker, stats);
   } catch (error: unknown) {
     const provErr = circuitBreaker.recordOutcomeError(active.provider.name, error, ctx.signal);
     writeMidStreamError(res, sse, ctx, created, provErr);
-    return { ...stats, errorCode: provErr.code };
+    return {
+      emittedText: stats.emittedParts.join(''),
+      reportedPrompt: stats.reportedPrompt,
+      reportedCompletion: stats.reportedCompletion,
+      errorCode: provErr.code,
+    };
   } finally {
     await active.iterator.return?.().catch(() => undefined);
   }

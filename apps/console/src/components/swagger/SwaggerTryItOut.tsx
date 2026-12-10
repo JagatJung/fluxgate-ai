@@ -51,6 +51,9 @@ function useSwaggerRunner(path: string, method: 'POST' | 'GET') {
   const [error, setError] = useState<string | null>(null);
 
   const run = async (headers: Record<string, string>, bodyText: string): Promise<void> => {
+    if (method === 'POST') {
+      try { JSON.parse(bodyText); } catch { setError('Invalid JSON in request body.'); return; }
+    }
     setBusy(true);
     setError(null);
     try {

@@ -56,6 +56,7 @@ function buildExecutionContext(
     apiKeyId: state.apiKey.id,
     policy: state.apiKey.policy,
     estimatedTokens: state.estimatedTokens ?? 1,
+    gcraMs: state.gcraMs,
     rateLimitRemaining: state.rateLimitDecision?.remainingRps ?? null,
     request: parsedRequest,
     preferredProvider: parsePreferredProvider(req.headers['x-fluxgate-provider']),

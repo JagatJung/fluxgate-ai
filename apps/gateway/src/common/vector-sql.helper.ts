@@ -2,14 +2,21 @@ export const EMBEDDING_DIMENSIONS = 768;
 
 export function l2NormalizeVector(vector: readonly number[]): number[] {
   let squaredNorm = 0;
-  for (const component of vector) {
-    squaredNorm += component * component;
+  for (let i = 0; i < vector.length; i += 1) {
+    const val = vector[i] ?? 0;
+    squaredNorm += val * val;
   }
   const norm = Math.sqrt(squaredNorm);
+  const out = new Array<number>(vector.length);
   if (norm === 0) {
-    return vector.map(() => 0);
+    out.fill(0);
+    return out;
   }
-  return vector.map((component) => Number((component / norm).toFixed(6)));
+  const invNorm = 1 / norm;
+  for (let i = 0; i < vector.length; i += 1) {
+    out[i] = Math.round((vector[i] ?? 0) * invNorm * 1_000_000) / 1_000_000;
+  }
+  return out;
 }
 
 export function cosineSimilarity(left: readonly number[], right: readonly number[]): number {

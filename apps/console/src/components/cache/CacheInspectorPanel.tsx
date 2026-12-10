@@ -28,7 +28,7 @@ function CacheQueryBar(props: {
 export function CacheInspectorPanel() {
   const [prompt, setPrompt] = useState('Explain how GCRA rate limiting works with Redis');
   const [threshold, setThreshold] = useState(0.88);
-  const summaryQuery = useQuery({ queryKey: ['telemetry-summary'], queryFn: () => fetchTelemetrySummary(50), refetchInterval: 4000 });
+  const summaryQuery = useQuery({ queryKey: ['telemetry-summary'], queryFn: () => fetchTelemetrySummary(50), refetchInterval: 10_000 });
   const inspectMutation = useMutation({
     mutationFn: async () => {
       const inspected = await inspectSemanticCache({ prompt, threshold });

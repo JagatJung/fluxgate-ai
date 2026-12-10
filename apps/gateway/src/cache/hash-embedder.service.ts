@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   cosineSimilarity,
@@ -24,39 +23,50 @@ function stemToken(token: string): string {
   return token;
 }
 
+function fnv1a32(input: string, seed: number): number {
+  let hash = seed >>> 0;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x85ebca6b);
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 0xc2b2ae35);
+  return (hash ^ (hash >>> 16)) >>> 0;
+}
+
 function addHashedFeature(vector: number[], feature: string, weight: number): void {
-  const digest = createHash('sha256').update(feature).digest();
-  const bucketIndex = digest.readUInt32BE(0) % EMBEDDING_DIMENSIONS;
-  const sign = ((digest[4] ?? 0) & 1) === 0 ? 1 : -1;
+  const bucketIndex = fnv1a32(feature, 0x811c9dc5) % EMBEDDING_DIMENSIONS;
+  const sign = (fnv1a32(feature, 0x9e3779b9) & 1) === 0 ? 1 : -1;
   vector[bucketIndex] = (vector[bucketIndex] ?? 0) + sign * weight;
 }
 
-function extractFeatures(normalized: string): Array<[string, number]> {
-  const features: Array<[string, number]> = [];
+function addTextFeatures(vector: number[], normalized: string): void {
   const words = normalized.split(' ').filter(Boolean).map(stemToken);
-  for (const word of words) {
-    features.push([`w:${word}`, 2.2]);
-  }
-  for (let i = 0; i < words.length - 1; i += 1) {
-    features.push([`b:${words[i] ?? ''}_${words[i + 1] ?? ''}`, 1.4]);
+  for (let i = 0; i < words.length; i += 1) {
+    const w = words[i] ?? '';
+    addHashedFeature(vector, `w:${w}`, 2.2);
+    if (i < words.length - 1) {
+      addHashedFeature(vector, `b:${w}_${words[i + 1] ?? ''}`, 1.4);
+    }
   }
   const padded = ` ${normalized} `;
   for (let i = 0; i <= padded.length - 3; i += 1) {
-    features.push([`c3:${padded.slice(i, i + 3)}`, 0.9]);
+    addHashedFeature(vector, `c3:${padded.slice(i, i + 3)}`, 0.9);
   }
-  return features;
 }
 
 @Injectable()
 export class HashEmbedder implements Embedder {
-  readonly modelName = 'hash-ngram-768-v1';
+  readonly modelName = 'hash-ngram-768-v2';
   readonly dimensions = EMBEDDING_DIMENSIONS;
 
   async embed(text: string): Promise<number[]> {
     const vector = new Array<number>(this.dimensions).fill(0);
     const normalized = normalizeText(text);
-    for (const [feature, weight] of extractFeatures(normalized)) {
-      addHashedFeature(vector, feature, weight);
+    if (normalized.length > 0) {
+      addTextFeatures(vector, normalized);
     }
     return l2NormalizeVector(vector);
   }

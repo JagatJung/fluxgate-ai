@@ -24,6 +24,7 @@ const EnvRawSchema = z.object({
   CIRCUIT_FAILURE_WINDOW_MS: z.coerce.number().int().positive().default(30000),
   CIRCUIT_BASE_BACKOFF_MS: z.coerce.number().int().positive().default(5000),
   CIRCUIT_MAX_BACKOFF_MS: z.coerce.number().int().positive().default(60000),
+  UPSTREAM_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300000).default(30000),
   CACHE_SIMILARITY_THRESHOLD: z.coerce.number().min(0).max(1).default(0.94),
   CACHE_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
   ADMIN_API_KEY: z.string().min(1).default('fg_admin_local_key_12345'),

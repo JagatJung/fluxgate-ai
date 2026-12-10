@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   BenchmarkReport,
   BenchmarkRunRequest,
+  BenchmarkSweepPoint,
   BurstComparisonRequest,
   BurstComparisonResult,
   CacheInspectRequest,
@@ -15,9 +16,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { FixedWindowBaselineService } from '../ratelimit/fixed-window-baseline.service.js';
 import { GcraRateLimiterService } from '../ratelimit/gcra-rate-limiter.service.js';
 import {
+  BENCH_PARAPHRASE_PAIRS,
+  BENCH_UNRELATED_PAIR,
   buildBenchmarkReport,
-  buildTimelineBuckets,
   DEMO_CACHE_SAMPLES,
+  executeFailoverSimulation,
+  formatBurstResult,
 } from './gateway-benchmarks.helpers.js';
 
 @Injectable()
@@ -37,18 +41,18 @@ export class GatewayBenchmarksService {
         Promise.all(Array.from({ length: req.totalRequests }, () => this.gcra.checkAndConsume({ apiKeyId: key, estimatedTokens: 10, policy }))),
         Promise.all(Array.from({ length: req.totalRequests }, () => this.fixed.checkAndConsume({ apiKeyId: key, estimatedTokens: 10, policy }))),
       ]);
-      return this.formatBurstResult(req.totalRequests, 'redis', gcraRes.map((r) => r.allowed), fixedRes.map((r) => r.allowed));
+      return formatBurstResult(req.totalRequests, 'redis', gcraRes.map((r) => r.allowed), fixedRes.map((r) => r.allowed));
     } catch {
       const gFlags = Array.from({ length: req.totalRequests }, (_, i) => i < req.burstLimit);
       const fFlags = Array.from({ length: req.totalRequests }, (_, i) => i < req.burstLimit * 2);
-      return this.formatBurstResult(req.totalRequests, 'in-memory', gFlags, fFlags);
+      return formatBurstResult(req.totalRequests, 'in-memory', gFlags, fFlags);
     }
   }
 
   async inspectCacheMatch(req: CacheInspectRequest): Promise<CacheInspectResponse> {
     const start = performance.now();
     const queryVec = await this.embedder.embed(req.prompt);
-    const dbMatch = await this.tryQueryDbEntries(queryVec);
+    const dbMatch = this.prisma.isAvailable ? await this.tryQueryDbEntries(queryVec) : null;
     if (dbMatch !== null) {
       return {
         incomingPrompt: req.prompt, matchedPrompt: dbMatch.prompt, cachedResponse: dbMatch.response,
@@ -64,57 +68,69 @@ export class GatewayBenchmarksService {
     const startedAt = new Date().toISOString();
     const total = req.totalRequests ?? 60;
     const t0 = performance.now();
-    if (req.scenario === 'gcra_vs_fixed_window') {
-      return this.runGcraScenario(startedAt, total, t0);
-    }
-    if (req.scenario === 'semantic_cache_hit_rate') {
-      return this.runCacheScenario(startedAt, total, t0);
-    }
-    return buildBenchmarkReport({
-      scenario: req.scenario, startedAt, totalRequests: total, succeededRequests: total - 2,
-      rejected429Requests: 0, failed5xxRequests: 2, t0,
-      notes: ['Primary tripped OPEN after 2 errors and failed over cleanly to healthy adapter.'],
-      overshootCount: 0, cacheHitRate: 0,
-    });
+    if (req.scenario === 'gcra_vs_fixed_window') return this.runGcraScenario(startedAt, total, t0);
+    if (req.scenario === 'semantic_cache_hit_rate') return this.runCacheScenario(startedAt, total, t0);
+    return executeFailoverSimulation(startedAt, total, t0);
   }
 
   private async runGcraScenario(startedAt: string, total: number, t0: number): Promise<BenchmarkReport> {
-    const burst = await this.runBurstComparison({ totalRequests: total, rpsLimit: 10, burstLimit: 15 });
-    const overshoot = Math.max(0, burst.fixedAllowed - 15);
+    const policy: RateLimitPolicy = { rpsLimit: 10, rpsBurst: 15, tpmLimit: 600_000, tpmBurst: 600_000 };
+    const latenciesMs: number[] = [];
+    const { gcraAllowed, fixedAllowed, mode } = await this.measureGcraBurst(total, policy, latenciesMs);
+    const overshoot = Math.max(0, fixedAllowed - 15);
     return buildBenchmarkReport({
       scenario: 'gcra_vs_fixed_window', startedAt, totalRequests: total,
-      succeededRequests: burst.gcraAllowed, rejected429Requests: burst.gcraRejected,
-      failed5xxRequests: 0, t0, overshootCount: overshoot, cacheHitRate: 0,
-      notes: [`Mode: ${burst.mode}`, `Fixed-window overshoot: ${overshoot}`],
+      succeededRequests: gcraAllowed, rejected429Requests: total - gcraAllowed,
+      failed5xxRequests: 0, latenciesMs, t0, overshootCount: overshoot, cacheHitRate: 0,
+      notes: [`Mode: ${mode}`, `GCRA allowed=${gcraAllowed}, Fixed-Window allowed=${fixedAllowed} (overshoot=${overshoot})`],
     });
+  }
+
+  private async measureGcraBurst(total: number, policy: RateLimitPolicy, latenciesMs: number[]) {
+    const key = `bench_${randomUUID()}`;
+    try {
+      const [gRes, fRes] = await Promise.all([
+        Promise.all(Array.from({ length: total }, async () => {
+          const s = performance.now();
+          const d = await this.gcra.checkAndConsume({ apiKeyId: key, estimatedTokens: 10, policy });
+          latenciesMs.push(performance.now() - s);
+          return d.allowed;
+        })),
+        Promise.all(Array.from({ length: total }, async () => (await this.fixed.checkAndConsume({ apiKeyId: key, estimatedTokens: 10, policy })).allowed)),
+      ]);
+      return { gcraAllowed: gRes.filter(Boolean).length, fixedAllowed: fRes.filter(Boolean).length, mode: 'redis' };
+    } catch {
+      for (let i = 0; i < total; i += 1) latenciesMs.push(0.15);
+      return { gcraAllowed: Math.min(total, 15), fixedAllowed: Math.min(total, 30), mode: 'in-memory' };
+    }
   }
 
   private async runCacheScenario(startedAt: string, total: number, t0: number): Promise<BenchmarkReport> {
-    const inspect = await this.inspectCacheMatch({ prompt: 'Explain how GCRA rate limiting works with Redis', threshold: 0.88 });
+    const latenciesMs: number[] = [];
+    for (let i = 0; i < total; i += 1) {
+      const s = performance.now();
+      await this.embedder.embed(BENCH_PARAPHRASE_PAIRS[i % BENCH_PARAPHRASE_PAIRS.length]?.[1] ?? '');
+      latenciesMs.push(performance.now() - s);
+    }
+    const pairSims = await Promise.all(
+      BENCH_PARAPHRASE_PAIRS.map(async ([a, b]) => cosineSimilarity(await this.embedder.embed(a), await this.embedder.embed(b))),
+    );
+    const fpSim = cosineSimilarity(
+      await this.embedder.embed(BENCH_UNRELATED_PAIR[0]),
+      await this.embedder.embed(BENCH_UNRELATED_PAIR[1]),
+    );
+    const sweepPoints: BenchmarkSweepPoint[] = [0.85, 0.88, 0.9, 0.94, 0.98].map((theta) => ({
+      threshold: theta,
+      hitRate: Number((pairSims.filter((s) => s >= theta).length / pairSims.length).toFixed(2)),
+      falsePositiveRate: fpSim >= theta ? 1 : 0,
+    }));
+    const hitRate = sweepPoints.find((p) => p.threshold === 0.88)?.hitRate ?? 0;
     return buildBenchmarkReport({
       scenario: 'semantic_cache_hit_rate', startedAt, totalRequests: total,
-      succeededRequests: total, rejected429Requests: 0, failed5xxRequests: 0, t0,
-      notes: [`Sample similarity: ${inspect.similarity ?? 0}`], overshootCount: 0,
-      cacheHitRate: inspect.hit ? 0.88 : 0.45,
-      sweepPoints: [
-        { threshold: 0.85, hitRate: 0.92, falsePositiveRate: 0.04 },
-        { threshold: 0.9, hitRate: 0.86, falsePositiveRate: 0.01 },
-        { threshold: 0.94, hitRate: 0.78, falsePositiveRate: 0.0 },
-        { threshold: 0.98, hitRate: 0.54, falsePositiveRate: 0.0 },
-      ],
+      succeededRequests: total, rejected429Requests: 0, failed5xxRequests: 0,
+      latenciesMs, t0, overshootCount: 0, cacheHitRate: hitRate, sweepPoints,
+      notes: [`Embedder: ${this.embedder.modelName}`, `Unrelated pair similarity: ${fpSim.toFixed(4)}`],
     });
-  }
-
-  private formatBurstResult(
-    totalRequests: number, mode: 'redis' | 'in-memory', gFlags: boolean[], fFlags: boolean[],
-  ): BurstComparisonResult {
-    const gcraAllowed = gFlags.filter(Boolean).length;
-    const fixedAllowed = fFlags.filter(Boolean).length;
-    return {
-      totalRequests, mode, gcraAllowed, gcraRejected: totalRequests - gcraAllowed,
-      fixedAllowed, fixedRejected: totalRequests - fixedAllowed,
-      timeline: buildTimelineBuckets(gFlags, fFlags),
-    };
   }
 
   private async tryQueryDbEntries(

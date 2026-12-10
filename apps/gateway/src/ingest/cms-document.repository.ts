@@ -82,15 +82,16 @@ export class PrismaCmsDocumentRepository implements CmsDocumentStore {
         "updated_at" AS "updatedAt"
       FROM "cms_documents"
       WHERE "embedder_model" = ${query.embedderModel}
-        AND (1 - ("embedding" <=> ${vectorLiteral}::vector)) >= ${query.minSimilarity}
       ORDER BY "embedding" <=> ${vectorLiteral}::vector ASC
       LIMIT ${query.topK}
     `;
-    return rows.map((row) => {
+    const hits: SemanticSearchHit[] = [];
+    for (const row of rows) {
       const parsed = SearchRowRawSchema.parse(row);
-      const updatedIso =
-        parsed.updatedAt instanceof Date ? parsed.updatedAt.toISOString() : parsed.updatedAt;
-      return SemanticSearchHitSchema.parse({ ...parsed, updatedAt: updatedIso });
-    });
+      if (parsed.similarity < query.minSimilarity) continue;
+      const updatedIso = parsed.updatedAt instanceof Date ? parsed.updatedAt.toISOString() : parsed.updatedAt;
+      hits.push(SemanticSearchHitSchema.parse({ ...parsed, updatedAt: updatedIso }));
+    }
+    return hits;
   }
 }

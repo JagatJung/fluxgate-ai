@@ -22,6 +22,8 @@ const INSPECTED_HEADER_KEYS = [
   'retry-after',
   'x-cache-status',
   'x-cache-similarity',
+  'x-fluxgate-provider',
+  'x-fluxgate-failover',
   'content-type',
 ] as const;
 

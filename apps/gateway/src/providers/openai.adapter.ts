@@ -78,6 +78,7 @@ export class OpenAIAdapter implements LlmProvider {
       url: `${base}/chat/completions`,
       body: buildOpenAiPayload(input, this.config.all.OPENAI_DEFAULT_MODEL, stream),
       signal: input.signal,
+      timeoutMs: this.config.all.UPSTREAM_TIMEOUT_MS,
       headers: { authorization: `Bearer ${this.config.all.OPENAI_API_KEY}` },
     });
   }

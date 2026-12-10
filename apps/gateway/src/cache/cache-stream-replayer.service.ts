@@ -30,18 +30,17 @@ export class CacheStreamReplayer {
       'X-Cache-Similarity': hit.similarity.toFixed(4),
     });
     const parts = sliceForSse(hit.responsePayload.content);
-    for (let i = 0; i < parts.length; i += 1) {
-      res.write(
-        this.sse.formatChunk({
-          id: requestId,
-          created,
-          model: requestedModel,
-          content: parts[i],
-          includeRole: i === 0,
-          finishReason: i === parts.length - 1 ? 'stop' : null,
-        }),
-      );
-    }
+    const frames = parts.map((part, idx) =>
+      this.sse.formatChunk({
+        id: requestId,
+        created,
+        model: requestedModel,
+        content: part,
+        includeRole: idx === 0,
+        finishReason: idx === parts.length - 1 ? 'stop' : null,
+      }),
+    );
+    res.write(frames.join(''));
     res.write(this.sse.formatDone());
     res.end();
   }

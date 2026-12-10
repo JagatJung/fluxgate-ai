@@ -24,6 +24,9 @@ export class PrismaRequestLogger implements GatewayRequestLogger {
   }
 
   private async persist(event: GatewayTelemetryEvent): Promise<void> {
+    if (!this.prisma.isAvailable) {
+      return;
+    }
     try {
       await this.prisma.requestLog.create({
         data: {

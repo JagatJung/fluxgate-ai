@@ -56,11 +56,13 @@ export class GcraRateLimitGuard implements CanActivate {
       state.parsedRequest = parsedChat.data;
     }
 
+    const gcraStart = performance.now();
     const decision = await this.rateLimiter.checkAndConsume({
       apiKeyId: state.apiKey.id,
       estimatedTokens,
       policy: state.apiKey.policy,
     });
+    state.gcraMs = Number((performance.now() - gcraStart).toFixed(2));
     state.rateLimitDecision = decision;
     state.estimatedTokens = estimatedTokens;
     applyRateLimitHeaders(res, decision);

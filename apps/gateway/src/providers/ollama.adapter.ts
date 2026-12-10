@@ -78,6 +78,7 @@ export class OllamaAdapter implements LlmProvider {
       url,
       body: buildOllamaBody(input, this.config.all.OLLAMA_CHAT_MODEL, stream),
       signal: input.signal,
+      timeoutMs: this.config.all.UPSTREAM_TIMEOUT_MS,
     });
   }
 }

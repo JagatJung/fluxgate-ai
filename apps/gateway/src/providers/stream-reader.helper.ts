@@ -21,13 +21,17 @@ export async function* readTextLines(
       const { value, done } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split(/\r?\n/);
-      buffer = lines.pop() ?? '';
-      for (const line of lines) {
+      let start = 0;
+      let nl = buffer.indexOf('\n');
+      while (nl !== -1) {
+        const line = buffer.slice(start, nl).replace(/\r$/, '');
         if (line.length > 0) yield line;
+        start = nl + 1;
+        nl = buffer.indexOf('\n', start);
       }
+      if (start > 0) buffer = buffer.slice(start);
     }
-    const tail = buffer + decoder.decode();
+    const tail = (buffer + decoder.decode()).replace(/\r$/, '');
     if (tail.trim().length > 0) yield tail;
   } finally {
     await reader.cancel().catch(() => undefined);
@@ -39,19 +43,27 @@ export async function postProviderJson(params: {
   url: string;
   body: string;
   signal: AbortSignal;
+  timeoutMs?: number | undefined;
   headers?: Record<string, string>;
 }): Promise<globalThis.Response> {
+  const signal =
+    params.timeoutMs !== undefined && params.timeoutMs > 0
+      ? AbortSignal.any([params.signal, AbortSignal.timeout(params.timeoutMs)])
+      : params.signal;
   try {
     const response = await fetch(params.url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...params.headers },
       body: params.body,
-      signal: params.signal,
+      signal,
     });
     if (response.ok) return response;
     const text = await response.text().catch(() => '');
     throw new ProviderError(params.provider, response.status, `${params.provider} HTTP ${response.status}: ${text.slice(0, 200) || response.statusText}`);
   } catch (error: unknown) {
+    if (params.signal.aborted) {
+      throw new ProviderError(params.provider, 499, 'Upstream request aborted by client', 'client_aborted');
+    }
     throw toProviderError(params.provider, error);
   }
 }

@@ -9,6 +9,7 @@ export interface ProxyExecutionContext {
   apiKeyId: string;
   policy: RateLimitPolicy;
   estimatedTokens: number;
+  gcraMs?: number | undefined;
   rateLimitRemaining: number | null;
   request: ChatCompletionRequest;
   preferredProvider?: ProviderName | undefined;
@@ -43,4 +44,11 @@ export interface UsageLogMeta {
   cacheSimilarity: number | null;
   failoverOccurred: boolean;
   errorCode: string | null;
+  phaseTimings?:
+    | {
+        gcraMs: number;
+        cacheLookupMs: number;
+        upstreamTtftMs: number;
+      }
+    | undefined;
 }

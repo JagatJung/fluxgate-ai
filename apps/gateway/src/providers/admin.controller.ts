@@ -1,14 +1,16 @@
-import { Body, Controller, Get, Inject, Post } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Post, UseGuards } from '@nestjs/common';
 import {
   AdminChaosUpdateSchema,
   type AdminProvidersResponse,
   type ProviderCircuitSnapshot,
 } from '@fluxgate/shared';
+import { AdminAuthGuard } from '../common/admin-auth.guard.js';
 import { parseOrBadRequest } from '../common/zod-validation.helper.js';
 import { ChaosControlService } from './chaos-control.service.js';
 import { CircuitBreakerService } from './circuit-breaker.service.js';
 
 @Controller('admin')
+@UseGuards(AdminAuthGuard)
 export class AdminController {
   constructor(
     @Inject(CircuitBreakerService) private readonly circuitBreaker: CircuitBreakerService,

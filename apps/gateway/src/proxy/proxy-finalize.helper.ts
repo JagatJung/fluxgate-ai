@@ -28,23 +28,26 @@ function buildTelemetryEvent(
     circuitState: meta.provider ? circuitBreaker.getState(meta.provider) : null,
     failoverOccurred: meta.failoverOccurred,
     errorCode: meta.errorCode,
+    ...(meta.phaseTimings !== undefined ? { phaseTimings: meta.phaseTimings } : {}),
   };
 }
 
-export async function finalizeProxyRequest(
+export function finalizeProxyRequest(
   ctx: ProxyExecutionContext,
   meta: UsageLogMeta,
   rateLimiter: RateLimiter,
   circuitBreaker: CircuitBreakerService,
   requestLogger: GatewayRequestLogger,
-): Promise<void> {
+): void {
   const reportedTokens = meta.promptTokens + meta.completionTokens;
   const actualTokens = meta.reconcileActualTokens ?? reportedTokens;
-  await rateLimiter.reconcileTokens({
-    apiKeyId: ctx.apiKeyId,
-    estimatedTokens: ctx.estimatedTokens,
-    actualTokens,
-    policy: ctx.policy,
-  });
+  void rateLimiter
+    .reconcileTokens({
+      apiKeyId: ctx.apiKeyId,
+      estimatedTokens: ctx.estimatedTokens,
+      actualTokens,
+      policy: ctx.policy,
+    })
+    .catch(() => undefined);
   requestLogger.logAsync(buildTelemetryEvent(ctx, meta, reportedTokens, circuitBreaker));
 }

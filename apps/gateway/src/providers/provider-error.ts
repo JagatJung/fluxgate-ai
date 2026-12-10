@@ -25,6 +25,9 @@ export function toProviderError(provider: ProviderName, error: unknown): Provide
   if (error instanceof ProviderError) {
     return error;
   }
+  if (error instanceof Error && error.name === 'TimeoutError') {
+    return new ProviderError(provider, 504, `${provider} upstream request timed out`, 'upstream_timeout');
+  }
   if (error instanceof Error && error.name === 'AbortError') {
     return new ProviderError(provider, 499, 'Upstream request aborted by client', 'client_aborted');
   }

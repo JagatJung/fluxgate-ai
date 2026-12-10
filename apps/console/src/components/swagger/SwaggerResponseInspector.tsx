@@ -10,6 +10,8 @@ const DISPLAY_HEADERS: ReadonlyArray<{ key: string; label: string }> = [
   { key: 'retry-after', label: 'Retry-After' },
   { key: 'x-cache-status', label: 'X-Cache-Status' },
   { key: 'x-cache-similarity', label: 'X-Cache-Similarity' },
+  { key: 'x-fluxgate-provider', label: 'X-FluxGate-Provider' },
+  { key: 'x-fluxgate-failover', label: 'X-FluxGate-Failover' },
 ];
 
 function CurlBlock({ curlCommand }: { curlCommand: string }) {
